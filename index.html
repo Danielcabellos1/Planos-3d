@@ -80,6 +80,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 #intro .row{justify-content:center;margin-top:18px}
 #intro .row button{flex:none;min-height:48px;padding:0 20px;border-radius:999px;font-size:16px;font-weight:600;background:rgba(255,255,255,.16);backdrop-filter:blur(8px)}
 #intro .row .go{background:var(--acc);color:#fff}
+#diag{position:fixed;left:8px;right:8px;top:calc(max(12px,env(safe-area-inset-top)) + 70px);z-index:20;margin:0;padding:10px 12px;border-radius:10px;background:rgba(20,19,18,.88);color:#ffd9c9;font:12px/1.45 ui-monospace,monospace;white-space:pre-wrap;display:none;max-height:40%;overflow:auto}
 @media(max-width:600px){#top h1{font-size:16px}#top p{font-size:12px}.panel{top:auto;bottom:calc(max(12px,env(safe-area-inset-bottom)) + 66px);right:8px;left:8px;width:auto;max-width:none;max-height:55%}#sel{left:50%;right:auto}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
@@ -172,24 +173,29 @@ const touch=matchMedia('(pointer:coarse)').matches;const Q=new URLSearchParams(l
 const rnd=(a,b)=>a+Math.random()*(b-a);
 
 /* ---------- renderer ---------- */
-const renderer=new THREE.WebGLRenderer({canvas:$('c'),antialias:true,powerPreference:'high-performance'});
-renderer.setPixelRatio(Math.min(devicePixelRatio,touch?1.35:2));
+const diag=t=>{let d=$('diag');if(!d){d=document.createElement('pre');d.id='diag';document.body.appendChild(d)}d.textContent+=t+'\n';d.style.display='block'};
+addEventListener('error',e=>diag('Errore: '+(e.message||e)));addEventListener('unhandledrejection',e=>diag('Errore: '+(e.reason&&e.reason.message||e.reason)));
+const Q0=new URLSearchParams(location.search),touch0=matchMedia('(pointer:coarse)').matches,SAFE=Q0.has('lite')||(touch0&&!Q0.has('hq'));
+$('c').addEventListener('webglcontextlost',e=>{e.preventDefault();diag('La grafica del telefono si è interrotta (WebGL context lost).');if(!Q0.has('lite')){diag('Ricarico in modalità leggera…');setTimeout(()=>{location.search='?lite'},1200)}},false);
+const renderer=new THREE.WebGLRenderer({canvas:$('c'),antialias:!SAFE,powerPreference:SAFE?'default':'high-performance',failIfMajorPerformanceCaveat:false});
+{const gl=renderer.getContext(),ext=gl.getExtension('WEBGL_debug_renderer_info');window.__gpu=(ext?gl.getParameter(ext.UNMASKED_RENDERER_WEBGL):gl.getParameter(gl.RENDERER))+' · WebGL'+(renderer.capabilities.isWebGL2?'2':'1')+' · maxTex '+renderer.capabilities.maxTextureSize;if(Q0.has('debug'))diag(window.__gpu)}
+renderer.setPixelRatio(Math.min(devicePixelRatio,SAFE?1.15:2));
 renderer.setSize(Math.max(1,innerWidth),Math.max(1,innerHeight));
 renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;
 const scene=new THREE.Scene();
 const camera=new THREE.PerspectiveCamera(48,innerWidth/innerHeight,0.12,3200);
 const pmrem=new THREE.PMREMGenerator(renderer);
-scene.environment=pmrem.fromScene(new RoomEnvironment(),0.04).texture;
+scene.environment=pmrem.fromScene(new RoomEnvironment(),0.04).texture;pmrem.dispose&&0;
 scene.environmentIntensity=0.38;
-const ANISO=renderer.capabilities.getMaxAnisotropy();
+const ANISO=SAFE?2:renderer.capabilities.getMaxAnisotropy();
 const LITE=Q.has('lite')||(touch&&!Q.has('hq'))||!renderer.capabilities.isWebGL2||!renderer.extensions.has('EXT_color_buffer_float');
 
 /* ---------- procedural textures ---------- */
 function ctex(size,draw,rep=1,srgb=true){const c=document.createElement('canvas');c.width=c.height=size;const g=c.getContext('2d');draw(g,size);const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;if(srgb)t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=ANISO;t.repeat.set(rep,rep);return t}
 const hsl=(h,s,l)=>`hsl(${h},${s}%,${l}%)`;
 function grain(g,x,y,w,h,dark,n){g.save();g.beginPath();g.rect(x,y,w,h);g.clip();for(let i=0;i<n;i++){const yy=y+Math.random()*h,a=rnd(.02,.07),f=rnd(.002,.008),p=rnd(0,6);g.strokeStyle=`rgba(${dark},${a})`;g.lineWidth=rnd(.5,1.6);g.beginPath();for(let xx=x;xx<=x+w;xx+=8){const yv=yy+Math.sin(xx*f+p)*rnd(1,3);xx===x?g.moveTo(xx,yv):g.lineTo(xx,yv)}g.stroke()}g.restore()}
-function parquet([h,s,l]){return ctex(2048,(g,S)=>{const rows=10,rh=S/rows;g.fillStyle=hsl(h,s,l);g.fillRect(0,0,S,S);for(let r=0;r<rows;r++){let x=-rnd(0,S*.6);while(x<S){const len=rnd(.55,.85)*S,ll=l+rnd(-2.2,2.2),hh=h+rnd(-1.5,1.5);for(const ox of[0,S]){const px=x-ox;if(px+len<0||px>S)continue;g.fillStyle=hsl(hh,s+rnd(-2,2),ll);g.fillRect(px,r*rh,len,rh);grain(g,px,r*rh,len,rh,'95,65,35',14);g.fillStyle='rgba(80,55,32,.3)';g.fillRect(px+len-1,r*rh,2,rh)}x+=len}g.fillStyle='rgba(80,55,32,.32)';g.fillRect(0,r*rh,S,2)}},1/2.0)}
+function parquet([h,s,l]){return ctex(SAFE?1024:2048,(g,S)=>{const rows=10,rh=S/rows;g.fillStyle=hsl(h,s,l);g.fillRect(0,0,S,S);for(let r=0;r<rows;r++){let x=-rnd(0,S*.6);while(x<S){const len=rnd(.55,.85)*S,ll=l+rnd(-2.2,2.2),hh=h+rnd(-1.5,1.5);for(const ox of[0,S]){const px=x-ox;if(px+len<0||px>S)continue;g.fillStyle=hsl(hh,s+rnd(-2,2),ll);g.fillRect(px,r*rh,len,rh);grain(g,px,r*rh,len,rh,'95,65,35',14);g.fillStyle='rgba(80,55,32,.3)';g.fillRect(px+len-1,r*rh,2,rh)}x+=len}g.fillStyle='rgba(80,55,32,.32)';g.fillRect(0,r*rh,S,2)}},1/2.0)}
 function tiles(base,gr,n,m){return ctex(1024,(g,S)=>{g.fillStyle=base;g.fillRect(0,0,S,S);for(let i=0;i<9000;i++){g.fillStyle=`rgba(${Math.random()<.5?'0,0,0':'255,255,255'},${rnd(.02,.06)})`;g.fillRect(Math.random()*S,Math.random()*S,rnd(1,3),rnd(1,3))}g.fillStyle=gr;const st=S/n;for(let i=0;i<=n;i++){g.fillRect(i*st-2,0,4,S);g.fillRect(0,i*st-2,S,4)}},1/m)}
 function noiseTex(a,b,rep,count=40000){return ctex(512,(g,S)=>{g.fillStyle=a;g.fillRect(0,0,S,S);for(let i=0;i<count;i++){g.fillStyle=`rgba(${b},${rnd(.02,.07)})`;g.fillRect(Math.random()*S,Math.random()*S,rnd(1,2.5),rnd(1,2.5))}},rep)}
 function woodTex(h,s,l){return ctex(512,(g,S)=>{g.fillStyle=hsl(h,s,l);g.fillRect(0,0,S,S);g.save();g.translate(S,0);g.rotate(PI/2);grain(g,0,0,S,S,'50,30,12',120);g.restore()},1)}
@@ -441,7 +447,7 @@ scene.fog=new THREE.Fog('#dfe7ec',200,1800);
 
 const hemi=new THREE.HemisphereLight('#e6eefc','#a89076',.5);scene.add(hemi);
 const sun=new THREE.DirectionalLight('#ffe6c4',4.2);sun.position.set(CX-16,15,CZ+20);sun.target.position.set(CX,0,CZ);scene.add(sun,sun.target);
-sun.castShadow=true;sun.shadow.mapSize.set(touch?1536:4096,touch?1536:4096);Object.assign(sun.shadow.camera,{left:-12,right:12,top:12,bottom:-12,near:1,far:70});sun.shadow.bias=-.0006;sun.shadow.normalBias=.035;sun.shadow.radius=3;
+sun.castShadow=true;sun.shadow.mapSize.set(SAFE?1024:4096,SAFE?1024:4096);Object.assign(sun.shadow.camera,{left:-12,right:12,top:12,bottom:-12,near:1,far:70});sun.shadow.bias=-.0006;sun.shadow.normalBias=.035;sun.shadow.radius=3;
 const skyL=new THREE.DirectionalLight('#cfe1ff',0);skyL.castShadow=true;skyL.shadow.mapSize.set(1024,1024);Object.assign(skyL.shadow.camera,{left:-13,right:13,top:13,bottom:-13,near:1,far:90});skyL.shadow.bias=-.0012;skyL.shadow.normalBias=.07;skyL.shadow.radius=4;skyL.target=sun.target;skyL.position.set(CX,30,CZ);skyL.visible=false;
 const sampler=new THREE.PointLight('#ffcf9a',0,9,2);sampler.castShadow=true;sampler.shadow.mapSize.set(512,512);sampler.shadow.bias=-.003;sampler.shadow.radius=3;sampler.visible=false;sampler.position.set(9.6,H-.3,11.6);apt.add(sampler);
 const lampPts=[[9.6,11.6],[10.6,7.8],[6.4,8.0],[3.1,7.2],[8.3,1.6],[5.4,5.8],[9.8,5.0],[7.0,4.1],[8.3,6.0],[7.4,12.6]];
@@ -553,7 +559,7 @@ function upgrade(it){const n=it.userData.item;let src=null,sc=[1,1,1],off=[0,0,0
  else if(n==='Divano'&&models.sofa&&(it.userData.L||0)>1.4){src=models.sofa;const k=it.userData.L/2.18;sc=[k,1.02,1.0];off=[.02*k,0,.1]}
  else if((n==='Pianta'||n==='Ulivo')&&models.plant){src=models.plant;const k=(it.userData.s||1)*(n==='Ulivo'?2.1:1.55);sc=[k,k,k]}
  if(!src||it.userData.up)return;it.userData.up=1;it.clear();const c=src.clone();c.scale.set(...sc);c.position.set(...off);it.add(c)}
-{const gl=new GLTFLoader(),fin=()=>{items.forEach(upgrade);dirty();clearTimeout(fin.t);fin.t=setTimeout(captureProbe,120)},prep=o=>o.traverse(m=>{if(m.isMesh){m.castShadow=m.receiveShadow=true}});
+if(!SAFE){const gl=new GLTFLoader(),fin=()=>{items.forEach(upgrade);dirty();clearTimeout(fin.t);fin.t=setTimeout(captureProbe,120)},prep=o=>o.traverse(m=>{if(m.isMesh){m.castShadow=m.receiveShadow=true}});
  gl.load('assets/SheenChair.glb',g=>{const o=g.scene;prep(o);o.traverse(m=>{if(!m.isMesh)return;const nm=m.material.name||'';if(/fabric/.test(nm)){m.material.color.set('#5a1820');if(m.material.sheenColor)m.material.sheenColor.set('#b85a62')}else if(/wood/.test(nm))m.material.color.set('#141312');else if(/label/.test(nm))m.visible=false});models.chair=o;fin()},undefined,()=>{});
  gl.load('assets/GlamVelvetSofa.glb',g=>{const o=g.scene;const rm=[];o.traverse(m=>{if(m.isLight)rm.push(m)});rm.forEach(m=>m.removeFromParent());prep(o);o.traverse(m=>{if(m.isMesh&&/fabric/.test(m.material.name||'')){m.material.color.set('#b9a78c');if(m.material.sheenColor)m.material.sheenColor.set('#efe3d0')}});models.sofa=o;fin()},undefined,()=>{});
  gl.load('assets/DiffuseTransmissionPlant.glb',g=>{const o=g.scene;const rm=[];o.traverse(m=>{if(m.isLight||/firefly|path/i.test(m.name))rm.push(m)});rm.forEach(m=>m.removeFromParent());prep(o);models.plant=o;fin()},undefined,()=>{})}
