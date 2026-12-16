@@ -22,3 +22,10 @@ Scala ricavata dalle quote della planimetria: porta d'ingresso 0,90 × 2,10 m, f
 Settings → Pages → *Deploy from a branch* → ramo `main`, cartella `/ (root)`.
 
 Realizzato con [Three.js](https://threejs.org) 0.170.
+
+## Risorse di terzi
+
+- Divano, sedia e pianta: modelli glTF di esempio Khronos (GlamVelvetSofa, SheenChair © Wayfair; DiffuseTransmissionPlant © Darmstadt Graphics Group), licenza [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+- Texture del parquet: derivata da `hardwood2` degli esempi di three.js (licenza MIT).
+
+Sui telefoni la resa usa automaticamente una modalità leggera e stabile. Aggiungi `?hq` all'indirizzo per forzare la qualità alta, o `?lite` per la modalità leggera.
