@@ -1,24 +1,24 @@
-# Planos en 3D · Apartamento 13
+# Appartamento 13 · Visita virtuale 3D
 
-Visor 3D realista del Apartamento 13 (Residenza Telve Centro), modelado a escala a partir del plano en PDF. Funciona en el navegador del móvil y del ordenador, sin instalar nada.
+Visita virtuale realistica dell'Appartamento 13 (Residenza Telve Centro), modellato in scala dalla planimetria in PDF. Funziona nel browser, su telefono e computer, senza installare nulla.
 
-## Qué hace
+## Cosa offre
 
-- **Maqueta**: el piso entero sin techo, giras 360° alrededor y te acercas.
-- **Planta**: vista cenital con paredes bajas, como un plano.
-- **Paseo** y **Vista 360°**: recorres cada estancia a la altura de los ojos; la vista 360° gira sola y en el móvil se puede usar el giroscopio.
-- **Día / Noche**: sol que entra por las ventanas o luz cálida de lámparas.
-- **Medir**: tocas dos puntos del suelo y te da la distancia en metros.
-- **Muebles**: mover, girar, duplicar, borrar y añadir piezas del catálogo.
-- **Acabados**: suelo, color de paredes y tapicería.
-- **Importar plano**: convierte en 3D otro plano (imagen o PDF) marcando una medida conocida.
+- **Tour guidato**: un percorso automatico attraverso ingresso, zona giorno, cucina, bagni e stanze.
+- **Visita** e **Vista 360°**: ci si muove toccando il pavimento, come in un tour immobiliare; la vista 360° ruota da sola e sul telefono si può usare il giroscopio.
+- **Modello** e **Pianta**: l'appartamento intero senza soffitto, da ruotare a 360°, oppure visto dall'alto.
+- **Giorno / Notte**: sole da sud che entra da finestre e lucernari, oppure luce calda delle lampade.
+- **Resa realistica**: quando la vista è ferma l'immagine si affina da sola (ombre morbide, luce dal cielo, antialiasing); riflessi e luce indiretta sono presi dalla stanza stessa.
+- **Misura**: due tocchi sul pavimento e si legge la distanza in metri.
+- **Arredi** e **Finiture**: si spostano, ruotano e aggiungono mobili; si cambiano pavimento, pareti e tessuti.
+- **Importa pianta**: converte in 3D un'altra pianta (immagine o PDF) segnando una misura nota.
 
-## Medidas usadas
+## Misure
 
-Escala sacada de las cotas del plano: puerta de entrada 0,90 × 2,10 m, ventanas 1,20 × 1,30 m, balconeras 1,20 × 2,30 m y 2,30 × 2,30 m. Altura libre supuesta: 2,70 m. Los lucernarios (0,70 × 1,20 m y 0,47 × 0,98 m) están en el techo.
+Scala ricavata dalle quote della planimetria: porta d'ingresso 0,90 × 2,10 m, finestre 1,20 × 1,30 m, portefinestre 1,20 × 2,30 m e 2,30 × 2,30 m, lucernari 0,70 × 1,20 m. Altezza interna ipotizzata: 2,70 m. Gli arredi sono indicativi.
 
-## Publicarlo con GitHub Pages
+## Pubblicazione con GitHub Pages
 
-Settings → Pages → Source: *Deploy from a branch* → rama `main`, carpeta `/ (root)`. El enlace queda en `https://<usuario>.github.io/planos-3d/`.
+Settings → Pages → *Deploy from a branch* → ramo `main`, cartella `/ (root)`.
 
-Hecho con [Three.js](https://threejs.org) 0.170.
+Realizzato con [Three.js](https://threejs.org) 0.170.
