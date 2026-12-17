@@ -83,8 +83,9 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 #diag{position:fixed;left:8px;right:8px;top:calc(max(12px,env(safe-area-inset-top)) + 70px);z-index:20;margin:0;padding:10px 12px;border-radius:10px;background:rgba(20,19,18,.88);color:#ffd9c9;font:12px/1.45 ui-monospace,monospace;white-space:pre-wrap;display:none;max-height:40%;overflow:auto}
 @media(max-width:600px){#top h1{font-size:16px}#top p{font-size:12px}.panel{top:auto;bottom:calc(max(12px,env(safe-area-inset-bottom)) + 66px);right:8px;left:8px;width:auto;max-width:none;max-height:55%}#sel{left:50%;right:auto}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+#ptq{position:fixed;right:12px;bottom:86px;z-index:6;display:none;font:500 11px/1 Inter,system-ui,sans-serif;color:#fff;background:rgba(20,20,20,.55);padding:6px 9px;border-radius:999px;pointer-events:none;letter-spacing:.02em}
 </style>
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/","three/examples/jsm/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/","three-mesh-bvh":"https://cdn.jsdelivr.net/npm/three-mesh-bvh@0.8.3/build/index.module.js","three-gpu-pathtracer":"https://cdn.jsdelivr.net/npm/three-gpu-pathtracer@0.0.23/build/index.module.js"}}</script>
 </head>
 <body>
 <div id="load"><div><b>Appartamento 13</b>Preparazione della visita virtuale…</div></div>
@@ -95,6 +96,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 <div id="joy"><i></i></div>
 <div id="cap"></div>
 <div id="hint"></div>
+<div id="ptq"></div>
 <section id="intro">
 <div>
 <p class="k">Residenza Telve Centro</p>
@@ -489,7 +491,7 @@ function applyLights(){const walkIn=ceiling.visible&&apt.visible;
 const L={hemiMove:.42,hemiStill:.42,skyIn:0,skyOut:0,lamp:6.5,expIn:1.35,expOut:1.1,env:1};
 $('bNight').onclick=()=>{night=!night;$('bNight').classList.toggle('on',night);$('bNight').textContent=night?'Giorno':'Notte';
  skyMat.uniforms.top.value.set(night?'#060b18':'#5f97d0');skyMat.uniforms.bot.value.set(night?'#1c2538':'#e9eef1');skyMat.uniforms.gain.value=night?1:2.2;scene.fog.color.set(night?'#141b29':'#dfe7ec');
- mats.bulb.emissiveIntensity=night?3:0;mats.opal.emissiveIntensity=night?2.2:.25;applyLights();captureProbe()};
+ mats.bulb.emissiveIntensity=night?3:0;mats.opal.emissiveIntensity=night?2.2:.25;applyLights();captureProbe();setBackdrop()};
 function hint(t,ms=3000){const h=$('hint');h.textContent=t;h.style.display='block';clearTimeout(hint.t);hint.t=setTimeout(()=>h.style.display='none',ms)}
 
 /* quality: ambient occlusion */
@@ -658,6 +660,41 @@ function buildCustom(len){const s=imp.src,[a,b,c,d]=imp.crop||[0,0,s.width,s.hei
  setMode('orbit');hint('Pianta convertita in 3D. Usa Visita per percorrerla.',4000)}
 $('bBack').onclick=()=>{if(custom.group)scene.remove(custom.group);custom.group=null;customWalls=null;apt.visible=true;freeFn=freeApt;sun.target.position.set(CX,0,CZ);sun.position.set(CX-16,15,CZ+20);Object.assign(sun.shadow.camera,{left:-12,right:12,top:12,bottom:-12});sun.shadow.camera.updateProjectionMatrix();sunBase.copy(sun.position);stillMode=false;setTimeout(captureProbe,50);$('bBack').style.display='none';$('ttl').textContent='Appartamento 13';$('sub').textContent='Residenza Telve Centro · modello in scala dalla planimetria';setMode(mode==='walk'?'walk':mode)};
 
+/* ---------- fotorealismo: path tracing (solo desktop) ---------- */
+const PT={on:!SAFE&&!Q0.has('nopt'),ready:false,busy:false,sig:'',cam:false,tracer:null,hdrDay:null,hdrNight:null,max:Q0.has('ptmax')?+Q0.get('ptmax'):2500,show:10,exp:1,aeN:0,aeS:-1,rot:+(Q0.get('rot')||-1.619)};
+function setBackdrop(){const h=night?PT.hdrNight:PT.hdrDay;if(!h){scene.background=null;sky.visible=true;return}
+ scene.background=h;sky.visible=false;scene.backgroundRotation.set(0,PT.rot,0);scene.environmentRotation.set(0,PT.rot,0);scene.backgroundIntensity=night?.6:1;ground.visible=!(mode==='walk'&&ceiling.visible);dirty()}
+function ptSig(){let s=0,n=0;scene.traverseVisible(o=>{if(!o.isMesh&&!o.isLight)return;n++;const e=o.matrixWorld.elements;s+=e[12]*1.3+e[13]*2.7+e[14]*3.1+e[0]+e[8]*.7;const m=o.material;if(m&&m.color)s+=m.color.r*5+m.color.g*7+m.color.b*11+(m.emissiveIntensity||0)*13+(m.map?m.map.id*.01:0);if(o.isLight)s+=o.intensity*17});return n+':'+s.toFixed(4)+':'+night}
+function splitMulti(o){const g=o.geometry,ms=o.material;if(!g.groups.length)return;const by=new Map();for(const gr of g.groups){const k=Math.min(gr.materialIndex,ms.length-1);if(!by.has(k))by.set(k,[]);by.get(k).push(gr)}
+ const parts=[];for(const [k,grs] of by){const ng=new THREE.BufferGeometry();if(g.index){const src=g.index.array,ids=[];for(const gr of grs)for(let i=gr.start;i<Math.min(gr.start+gr.count,src.length);i++)ids.push(src[i]);for(const n in g.attributes)ng.setAttribute(n,g.attributes[n]);ng.setIndex(ids)}else{for(const n in g.attributes){const at=g.attributes[n],is=at.itemSize,out=[];for(const gr of grs){const e=Math.min(gr.start+gr.count,at.count);for(let i=gr.start;i<e;i++)for(let c=0;c<is;c++)out.push(at.array[i*is+c])}ng.setAttribute(n,new THREE.Float32BufferAttribute(out,is))}}parts.push([ng,ms[k]])}
+ o.geometry=parts[0][0];o.material=parts[0][1];for(let i=1;i<parts.length;i++){const c=new THREE.Mesh(parts[i][0],parts[i][1]);c.castShadow=o.castShadow;c.receiveShadow=o.receiveShadow;o.add(c)}}
+async function ptBuild(sig){const t=PT.tracer;PT.busy=true;
+ {const mm=[];scene.traverse(o=>{if(o.isMesh&&Array.isArray(o.material))mm.push(o)});mm.forEach(splitMulti)}
+ const hide=[sky,ringM,selBox];if(night)hide.push(sun);scene.traverseVisible(o=>{if(o.isMesh&&o.material===mats.glass)hide.push(o)});const sI=sun.intensity,sC=sun.color.clone();sun.position.copy(sunBase);sun.intensity=5.1;sun.color.setRGB(1,.85,.62);if(mode==='walk'&&ceiling.visible)hide.push(ground);const was=hide.map(o=>o.visible);hide.forEach(o=>o.visible=false);
+ const env=scene.environment,ei=scene.environmentIntensity,bg=scene.background;const h=night?(PT.hdrNight||PT.hdrDay):PT.hdrDay;scene.environment=h;scene.environmentIntensity=night?.5:1;scene.background=h;
+ camera.clearViewOffset();const sides=new Map();scene.traverseVisible(o=>{if(!o.isMesh)return;for(const m of [].concat(o.material))if(m&&!sides.has(m)){sides.set(m,m.side);m.side=THREE.DoubleSide;if(Q0.has('ptnomap')){m.userData.mp=m.map;m.map=null}}});
+ try{t.setScene(scene,camera)}catch(e){console.warn('PT build',e);PT.on=false}
+ hide.forEach((o,i)=>o.visible=was[i]);for(const [m,v] of sides){m.side=v;if(Q0.has('ptnomap'))m.map=m.userData.mp}sun.intensity=sI;sun.color.copy(sC);scene.environment=env;scene.environmentIntensity=ei;scene.background=bg;
+ PT.sig=ptSig();PT.cam=false;PT.busy=false}
+function ptStep(){const t=PT.tracer;if(PT.busy||!PT.on)return;
+ if(still===4||!PT.sig){const s=ptSig();if(s!==PT.sig){ptBuild(s);return}}
+ if(!PT.cam){camera.clearViewOffset();camera.updateMatrixWorld();t.updateCamera();PT.cam=true;PT.aeN=0}
+ if(t.samples>=PT.max)return;
+ const cw=renderer.domElement.width;t.renderScale=Math.min(1,1800/cw)*(+(Q0.get('ptscale')||1));
+ t.renderToCanvas=t.samples>=PT.show;t.renderSample();
+ if(t.samples>=PT.show){$('ptq').style.display='block';$('ptq').textContent='Rendering fotorealistico · '+Math.floor(t.samples)+(t.samples>=PT.max?' ✓':'')}}
+if(PT.on){(async()=>{try{
+ const [{WebGLPathTracer,DenoiseMaterial},{RGBELoader}]=await Promise.all([import('three-gpu-pathtracer'),import('three/addons/loaders/RGBELoader.js')]);
+ const ld=new RGBELoader();const lh=u=>new Promise((r,j)=>ld.load(u,x=>{x.mapping=THREE.EquirectangularReflectionMapping;r(x)},undefined,j));
+ PT.hdrDay=await lh('assets/cielo_giorno.hdr');setBackdrop();lh('assets/cielo_notte.hdr').then(x=>{PT.hdrNight=x;if(night){setBackdrop();PT.sig='x'}}).catch(()=>{});
+ const t=new WebGLPathTracer(renderer);{const k=+(Q0.get('pttiles')||2);t.tiles.set(k,k)}t.minSamples=0;t.renderDelay=0;t.fadeDuration=0;t.bounces=8;t.transmissiveBounces=6;t.filterGlossyFactor=.5;t.rasterizeScene=false;t.renderToCanvas=false;t.dynamicLowRes=false;t.multipleImportanceSampling=true;
+ const dq=new FullScreenQuad(new DenoiseMaterial({map:null,blending:THREE.NoBlending,premultipliedAlpha:renderer.getContextAttributes().premultipliedAlpha}));
+ const aeRT=new THREE.WebGLRenderTarget(32,18,{type:THREE.FloatType,depthBuffer:false}),aeBuf=new Float32Array(32*18*4),aeQ=new FullScreenQuad(new THREE.ShaderMaterial({uniforms:{m:{value:null}},vertexShader:'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}',fragmentShader:'uniform sampler2D m;varying vec2 v;void main(){vec3 c=vec3(0.);for(int j=0;j<4;j++)for(int i=0;i<4;i++)c+=texture2D(m,v+(vec2(i,j)-1.5)/vec2(128.,72.)).rgb;gl_FragColor=vec4(c/16.,1.);}',toneMapped:false}));
+ PT.ae=(tg,r)=>{aeQ.material.uniforms.m.value=tg.texture;const o=r.getRenderTarget();r.setRenderTarget(aeRT);aeQ.render(r);r.readRenderTargetPixels(aeRT,0,0,32,18,aeBuf);r.setRenderTarget(o);let ls=0,n=0;for(let i=0;i<aeBuf.length;i+=4){const l=.2126*aeBuf[i]+.7152*aeBuf[i+1]+.0722*aeBuf[i+2];if(l>=0&&l<1e5){ls+=Math.log(1e-4+l);n++}}if(!n)return;const avg=Math.exp(ls/n),tgt=Math.min(40,Math.max(Q0.has('ptexp')?+Q0.get('ptexp'):.05,(night?.11:.2)/avg/renderer.toneMappingExposure));PT.exp=PT.aeN?PT.exp*.6+tgt*.4:tgt;PT.aeN++};
+ t.renderToCanvasCallback=(tg,r)=>{const m=dq.material,s=t.samples;if(Q0.has('ptraw')){m.sigma=.01;m.threshold=0}else if(!PT.aeN||(s<200&&Math.floor(s)%6===0&&s!==PT.aeS)){PT.aeS=s;PT.ae(tg,r)}m.map=tg.texture;{m.sigma=s<60?5:s<200?3.6:s<600?2.6:s<1500?1.8:1.2;m.threshold=s<60?.22:s<200?.15:s<600?.1:s<1500?.06:.035;}m.kSigma=1;const ac=r.autoClear,ex=r.toneMappingExposure,tm=r.toneMapping;r.autoClear=false;r.toneMappingExposure=ex*PT.exp*(Q0.has('aces')?1:1.25);if(!Q0.has('aces'))r.toneMapping=THREE.AgXToneMapping;r.setRenderTarget(null);dq.render(r);r.autoClear=ac;r.toneMappingExposure=ex;r.toneMapping=tm};
+ PT.tracer=t;PT.ready=true;dirty()}catch(e){console.warn('PT off',e);PT.on=false}})()}
+
+{const _sm=setMode;setMode=function(m){_sm(m);setBackdrop()}}
 /* ---------- loop ---------- */
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);composer.setSize(innerWidth,innerHeight);dirty()});
 const clock=new THREE.Clock();
@@ -671,16 +708,17 @@ sunBase.copy(sun.position);
 renderer.setAnimationLoop(()=>{const dt=Math.min(clock.getDelta(),.05);if(tour)stepTour(dt);else if(mode==='walk')stepWalk(dt);else orbit.update();if(sel)selBox.update();updLabels();
  if(LITE){renderer.setRenderTarget(null);renderer.render(scene,camera);return}
  const moved=performance.now()<dirtyT||lastP.distanceToSquared(camera.position)>1e-10||lastQ.angleTo(camera.quaternion)>1e-5;
- if(moved){lastP.copy(camera.position);lastQ.copy(camera.quaternion);still=0;setStill(false);accum.n=0;composer.render();return}
+ if(moved){lastP.copy(camera.position);lastQ.copy(camera.quaternion);still=0;PT.cam=false;$('ptq').style.display='none';setStill(false);accum.n=0;composer.render();return}
  still++;if(still<3){accum.n=0;composer.render();return}
  if(still===3){setStill(true);accum.n=3}
+ if(PT.ready&&PT.on){if(still===3)composer.render();ptStep();return}
  if(accum.n<MAXN+3){jitter();composer.render()}});
 applyLights();setTimeout(captureProbe,300);
 $('load').remove();
 orbit.autoRotate=true;orbit.autoRotateSpeed=.55;
 $('iFree').onclick=()=>{$('intro').remove();orbit.autoRotate=false};$('iTour').onclick=()=>{$('intro').remove();orbit.autoRotate=false;startTour()};
 
-window.__app={setYaw:y=>{walk.yaw=y},composer,accum,aoPass,bloom,renderer,setMode,tp,toggleEdit,camera,scene,imp,L,applyLights,captureProbe,startTour,free:(x,z)=>freeFn(x,z),TOUR,get tour(){return tour}};
+window.__app={PT,ptSig,setYaw:y=>{walk.yaw=y},composer,accum,aoPass,bloom,renderer,setMode,tp,toggleEdit,camera,scene,imp,L,applyLights,captureProbe,startTour,free:(x,z)=>freeFn(x,z),TOUR,get tour(){return tour}};
 }
 
 </script>
